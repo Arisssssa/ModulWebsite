@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>C# Фрагменты: Вариант 1 и Вариант 2</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>C# Фрагменты кода для проекта</h1>
+    <p>Здесь представлены два подхода к реализации панели администратора и работы с базой данных MySQL.</p>
+
+    <!-- =============== ВАРИАНТ 1 =============== -->
+    <h2>ВАРИАНТ 1</h2>
+
+    <h3>1. Форма авторизации (Form1)</h3>
+    <pre><code class="csharp">using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace test2
+{
+    public partial class Form1 : Form
+    {
+        public Form1()
+        {
+            InitializeComponent();
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            string login = textBox1.Text;
+            string password = textBox2.Text;
+            using (var connection = new MySqlConnection("server=cfif31.ru; port=3306; username=ISPr25-21_NeshinaPV; password=ISPr25-21_NeshinaPV; database=ISPr25-21_NeshinaPV_DiplomTest1"))
+            {
+                connection.Open();
+                string query = "select * from Authorization where @login=Login and @pass=Password";
+                using (var cmd = new MySqlCommand(query, connection))
+                {
+                    cmd.Parameters.AddWithValue("login", login);
+                    cmd.Parameters.AddWithValue("pass", password);
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        if (reader.Read())
+                        {
+                            MenuAdmin menuAdmin = new MenuAdmin();
+                            menuAdmin.Show();
+                        }
+                    }
+                }
+            }
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
+
+        }
+    }
+}</code></pre>
+
+    <h3>2. Панель администратора (MenuAdmin — test2)</h3>
+    <pre><code class="csharp">using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace test2
+{
+    public partial class MenuAdmin : Form
+    {
+        DataTable DataTable = new DataTable();
+
+        public MenuAdmin()
+        {
+            InitializeComponent();
+            comboBox1.Items.Add("price");
+            LoadData();
+            roler(cmbRole);
+        }
+
+        public static class GGG
+        {
+            public static string ConnectionString = "server=cfif31.ru; port=3306; username=ISPr25-21_NeshinaPV; password=ISPr25-21_NeshinaPV; database=ISPr25-21_NeshinaPV_DiplomTest1";
+        }
+
+        private void Sort()
+        {
+            var view = new DataView(DataTable);
+            string sort = "idProducts asc";
+            string select = comboBox1.SelectedItem?.ToString();
+            if (select == "price")
+                sort = "Price desc";
+            view.Sort = sort;
+            dataGridView1.DataSource = view;
+        }
+
+        private void LoadData()
+        {
+            using (var conn = new MySqlConnection(GGG.ConnectionString))
+            {
+                string query = "select * from Products";
+                DataTable.Clear();
+                new MySqlDataAdapter(query, conn).Fill(DataTable);
+                Sort();
+            }
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            using (var conn = new MySqlConnection(GGG.ConnectionString))
+            {
+                conn.Open();
+                var cmd = new MySqlCommand("insert into Products (Name, Quantity, Price, date, Time, Phone, Role) values " +
+                    "(@name, @qty, @price, @date, @time, @phone, @role)", conn);
+                cmd.Parameters.AddWithValue("@name", txtName.Text);
+                cmd.Parameters.AddWithValue("@qty", int.Parse(txtQuantity.Text));
+                cmd.Parameters.AddWithValue("@price", decimal.Parse(txtPrice.Text));
+                cmd.Parameters.AddWithValue("@date", dtpDate.Value.Date);
+                cmd.Parameters.AddWithValue("@time", dtpTime.Value);
+                cmd.Parameters.AddWithValue("@phone", long.Parse(txtPhone.Text));
+                cmd.Parameters.AddWithValue("@role", cmbRole.SelectedValue);
+                cmd.ExecuteNonQuery();
+            }
+            LoadData();
+        }
+
+        private void roler(ComboBox cb)
+        {
+            using (var conn = new MySqlConnection(GGG.ConnectionString))
+            {
+                conn.Open();
+                var dt = new DataTable();
+                new MySqlDataAdapter("select idroles, name from roles", conn).Fill(dt);
+                cb.DisplayMember = "name";
+                cb.ValueMember = "idroles";
+                cb.DataSource = dt;
+            }
+        }
+
+        private void button3_Click(object sender, EventArgs e)
+        {
+            if (dataGridView1.CurrentRow == null) return;
+            var id = (int)dataGridView1.CurrentRow.Cells["idProducts"].Value;
+            using (var conn = new MySqlConnection(GGG.ConnectionString))
+            {
+                conn.Open();
+                var cmd = new MySqlCommand("delete from Products where idProducts = @id", conn);
+                cmd.Parameters.AddWithValue("@id", id);
+                cmd.ExecuteNonQuery();
+            }
+            LoadData();
+        }
+
+        private void MenuAdmin_Load(object sender, EventArgs e) { }
+        private void comboBox1_SelectedIndexChanged(object sender, EventArgs e) { Sort(); }
+        private void button4_Click(object sender, EventArgs e) { }
+        private void dataGridView1_SelectionChanged(object sender, EventArgs e) { }
+        private void button2_Click(object sender, EventArgs e) { }
+    }
+}</code></pre>
+
+    <!-- =============== ВАРИАНТ 2 =============== -->
+    <h2 class="variant2">2 ВАРИАНТ</h2>
+
+    <h3>1. Панель администратора (MenuAdmin — test1)</h3>
+    <pre><code class="csharp">using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace test1
+{
+    public partial class MenuAdmin : Form
+    {
+        private DataTable dataTable = new DataTable();
+
+        public MenuAdmin()
+        {
+            InitializeComponent();
+            LoadData();
+            cbSortBy.Items.Add("Название А-Я");
+            cbSortBy.Items.Add("Название Я-А");
+            cbSortBy.Items.Add("Цена ↑");
+            cbSortBy.Items.Add("Цена ↓");
+            cbSortBy.Items.Add("Количество ↑");
+            cbSortBy.Items.Add("Количество ↓");
+            cbSortBy.SelectedIndex = 0;
+        }
+
+        public static class DbHelper
+        {
+            public static string ConnectionString = "server=cfif31.ru; port=3306; username=ISPr25-21_NeshinaPV; password=ISPr25-21_NeshinaPV; database=ISPr25-21_NeshinaPV_DiplomTest1";
+        }
+
+        private void LoadData()
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                var query = @"
+SELECT p.Name, p.Quantity, p.idProducts, p.date, p.Price, p.Time, p.Phone, r.name AS RoleName 
+FROM Products p 
+LEFT JOIN roles r ON p.Role = r.idroles";
+                dataTable.Clear();
+                new MySqlDataAdapter(query, conn).Fill(dataTable);
+                ApplySorting();
+            }
+            ApplySorting();
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            var f = new AddForm();
+            if (f.ShowDialog() == DialogResult.OK)
+                LoadData();
+        }
+
+        private void button2_Click(object sender, EventArgs e)
+        {
+            if (dataGridView1.CurrentRow == null) return;
+            var id = (int)dataGridView1.CurrentRow.Cells["idProducts"].Value;
+            var f = new EditForm(id);
+            if (f.ShowDialog() == DialogResult.OK)
+                LoadData();
+        }
+
+        private void button3_Click(object sender, EventArgs e)
+        {
+            if (dataGridView1.CurrentRow == null) return;
+            var id = (int)dataGridView1.CurrentRow.Cells["idProducts"].Value;
+            if (MessageBox.Show("Удалить запись?", "Подтверждение", MessageBoxButtons.YesNo) != DialogResult.Yes)
+                return;
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                conn.Open();
+                var cmd = new MySqlCommand("DELETE FROM Products WHERE idProducts = @id", conn);
+                cmd.Parameters.AddWithValue("@id", id);
+                cmd.ExecuteNonQuery();
+            }
+            LoadData();
+        }
+
+        private void ApplySorting()
+        {
+            var view = new DataView(dataTable);
+            string sort = "idProducts ASC";
+            string selected = cbSortBy.SelectedItem?.ToString();
+            if (selected == "Название А-Я") sort = "Name ASC";
+            else if (selected == "Название Я-А") sort = "Name DESC";
+            else if (selected == "Цена ↑") sort = "Price ASC";
+            else if (selected == "Цена ↓") sort = "Price DESC";
+            else if (selected == "Количество ↑") sort = "Quantity ASC";
+            else if (selected == "Количество ↓") sort = "Quantity DESC";
+            view.Sort = sort;
+            dataGridView1.DataSource = view;
+        }
+
+        private void cbSortBy_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            ApplySorting();
+        }
+
+        private void MenuAdmin_Load(object sender, EventArgs e) { }
+    }
+}</code></pre>
+
+    <h3>2. Форма добавления (AddForm)</h3>
+    <pre><code class="csharp">using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using static test1.MenuAdmin;
+
+namespace test1
+{
+    public partial class AddForm : Form
+    {
+        public AddForm()
+        {
+            InitializeComponent();
+            LoadRoles();
+        }
+
+        private void LoadRoles()
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                var dt = new DataTable();
+                new MySqlDataAdapter("SELECT idroles, name FROM roles", conn).Fill(dt);
+                cmbRole.DisplayMember = "name";
+                cmbRole.ValueMember = "idroles";
+                cmbRole.DataSource = dt;
+            }
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                conn.Open();
+                var cmd = new MySqlCommand(@"
+                INSERT INTO Products (Name, Quantity, Price, date, Time, Phone, Role) 
+                VALUES (@name, @qty, @price, @date, @time, @phone, @role)", conn);
+
+                cmd.Parameters.AddWithValue("@name", txtName.Text);
+                cmd.Parameters.AddWithValue("@qty", int.Parse(txtQuantity.Text));
+                cmd.Parameters.AddWithValue("@price", decimal.Parse(txtPrice.Text));
+                cmd.Parameters.AddWithValue("@date", dtpDate.Value.Date);
+                cmd.Parameters.AddWithValue("@time", dtpTime.Value);
+                cmd.Parameters.AddWithValue("@phone", long.Parse(txtPhone.Text));
+                cmd.Parameters.AddWithValue("@role", cmbRole.SelectedValue);
+                cmd.ExecuteNonQuery();
+            }
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        private void AddForm_Load(object sender, EventArgs e) { }
+    }
+}</code></pre>
+
+    <h3>3. Форма редактирования (EditForm)</h3>
+    <pre><code class="csharp">using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Drawing;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using static test1.MenuAdmin;
+
+namespace test1
+{
+    public partial class EditForm : Form
+    {
+        private int _productId;
+
+        public EditForm(int productId)
+        {
+            InitializeComponent();
+            _productId = productId;
+            LoadRoles();
+            LoadData();
+        }
+
+        private void LoadRoles()
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                var dt = new DataTable();
+                new MySqlDataAdapter("SELECT idroles, name FROM roles", conn).Fill(dt);
+                cmbRole.DisplayMember = "name";
+                cmbRole.ValueMember = "idroles";
+                cmbRole.DataSource = dt;
+            }
+        }
+
+        private void LoadData()
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                var cmd = new MySqlCommand("SELECT * FROM Products WHERE idProducts = @id", conn);
+                cmd.Parameters.AddWithValue("@id", _productId);
+                conn.Open();
+                var reader = cmd.ExecuteReader();
+                if (reader.Read())
+                {
+                    txtName.Text = reader["Name"].ToString();
+                    txtQuantity.Text = reader["Quantity"].ToString();
+                    txtPrice.Text = reader["Price"].ToString();
+                    dtpDate.Value = reader.GetDateTime("date");
+                    dtpTime.Value = reader.GetDateTime("Time");
+                    txtPhone.Text = reader["Phone"].ToString();
+                    cmbRole.SelectedValue = reader["Role"];
+                }
+                reader.Close();
+            }
+        }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            using (var conn = new MySqlConnection(DbHelper.ConnectionString))
+            {
+                conn.Open();
+                var cmd = new MySqlCommand(@"
+                UPDATE Products 
+                SET Name = @name, Quantity = @qty, Price = @price, date = @date, Time = @time, Phone = @phone, Role = @role 
+                WHERE idProducts = @id", conn);
+
+                cmd.Parameters.AddWithValue("@name", txtName.Text);
+                cmd.Parameters.AddWithValue("@qty", int.Parse(txtQuantity.Text));
+                cmd.Parameters.AddWithValue("@price", decimal.Parse(txtPrice.Text));
+                cmd.Parameters.AddWithValue("@date", dtpDate.Value.Date);
+                cmd.Parameters.AddWithValue("@time", dtpTime.Value);
+                cmd.Parameters.AddWithValue("@phone", long.Parse(txtPhone.Text));
+                cmd.Parameters.AddWithValue("@role", cmbRole.SelectedValue);
+                cmd.Parameters.AddWithValue("@id", _productId);
+                cmd.ExecuteNonQuery();
+            }
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+
+        private void EditForm_Load(object sender, EventArgs e) { }
+    }
+}</code></pre>
+
+  </div>
+</body>
+</html>
